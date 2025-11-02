@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>错季</title>
+    <style>
+        /* 保持原有样式不变 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #f5f5f5;
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            margin: 0;
+        }
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        .fixed-window {
+            position: fixed;
+            left: 20px;
+            top: 20px;
+            padding: 7px 16px;
+            border-radius: 30px;
+            font-size: 16px;
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            white-space: nowrap;
+            user-select: none;
+            opacity: 0.9;
+            background: linear-gradient(45deg, #ff416c, #ff4b2b);
+            z-index: 200;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        .fixed-window:active {
+            transform: scale(0.95);
+        }
+        .btn-container {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+            flex-wrap: wrap;
+            justify-content: center;
+            padding: 0 10px;
+        }
+        .control-btn {
+            padding: 14px 30px;
+            border: none;
+            border-radius: 50px;
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+            box-shadow: 0 5px 18px rgba(0,0,0,0.12);
+            transition: all 0.3s ease;
+            font-weight: 500;
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #startBtn {
+            background: linear-gradient(135deg, #8EC5FC 0%, #E0C3FC 100%);
+        }
+        #loveBtn {
+            background: linear-gradient(135deg, #FF9A9E 0%, #FAD0C4 99%, #FAD0C4 100%);
+        }
+        #resetBtn {
+            background: linear-gradient(135deg, #D4FC79 0%, #96E6A1 100%);
+            display: none;
+        }
+        .control-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+        .control-btn:active {
+            transform: scale(0.98);
+        }
+        .control-btn:disabled {
+            background: #f0f0f0;
+            color: #999;
+            cursor: default;
+            transform: none;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+        }
+        .tag {
+            position: absolute;
+            padding: 7px 16px;
+            border-radius: 30px;
+            font-size: 16px;
+            color: #fff;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            white-space: nowrap;
+            transition: all 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+            will-change: transform, left, top, opacity;
+            user-select: none;
+            opacity: 0;
+        }
+        @keyframes float {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(10px, -15px) rotate(2deg); }
+            50% { transform: translate(0, -5px) rotate(0deg); }
+            75% { transform: translate(-10px, 15px) rotate(-2deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+        .tag.visible {
+            opacity: 0.9;
+            animation: float 8s ease-in-out infinite;
+        }
+        .tag.clicked {
+            transform: scale(1.2) !important;
+            opacity: 0 !important;
+            z-index: 10;
+            transition: all 0.3s ease;
+        }
+        .tag.fade-out {
+            opacity: 0 !important;
+            transform: scale(0.8);
+            transition: all 1s ease-out;
+        }
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            padding: 18px 32px;
+            background-color: rgba(0, 0, 0, 0.9);
+            color: #fff;
+            border-radius: 30px;
+            font-size: 18px;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 1000;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* 彩蛋弹窗样式 */
+        .egg-modal, .gift-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .egg-modal.show, .gift-modal.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            width: 90%;
+            max-width: 350px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            position: absolute;
+            transition: transform 0.3s ease, left 0.2s ease, top 0.2s ease; /* 加快过渡速度 */
+        }
+        .egg-modal.show .modal-content,
+        .gift-modal.show .modal-content {
+            transform: translateY(0);
+        }
+        .modal-message {
+            font-size: 18px;
+            margin-bottom: 25px;
+            color: #333;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+        .modal-btn {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.2s ease;
+        }
+        #acceptBtn {
+            background: linear-gradient(135deg, #8EC5FC 0%, #E0C3FC 100%);
+            color: white;
+        }
+        #declineBtn {
+            background: #f0f0f0;
+            color: #666;
+        }
+        #closeGiftBtn {
+            background: linear-gradient(135deg, #D4FC79 0%, #96E6A1 100%);
+            color: white;
+            margin-top: 10px;
+        }
+        .modal-btn:hover {
+            transform: scale(1.05);
+        }
+
+        @media (max-width: 768px) {
+            .fixed-window {
+                padding: 6px 14px;
+                font-size: 15px;
+                border-radius: 26px;
+            }
+            .tag {
+                padding: 6px 14px;
+                font-size: 15px;
+                border-radius: 26px;
+            }
+            .control-btn {
+                padding: 12px 24px;
+                font-size: 14px;
+                border-radius: 40px;
+                min-height: 44px;
+            }
+            .btn-container {
+                gap: 12px;
+            }
+            .toast {
+                padding: 16px 28px;
+                font-size: 16px;
+                border-radius: 26px;
+            }
+            .modal-content {
+                padding: 20px;
+            }
+            .modal-message {
+                font-size: 16px;
+                margin-bottom: 20px;
+            }
+            .modal-btn {
+                padding: 8px 20px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="fixed-window">NV错季</div>
+    <div class="canvas-container" id="canvasContainer"></div>
+    <div class="btn-container">
+        <button id="startBtn">开始漂浮</button>
+        <button id="loveBtn">拼成爱心</button>
+        <button id="resetBtn">重新漂浮</button>
+    </div>
+    <div class="toast" id="toast">不要心急爱情还在路上哦~</div>
+
+    <!-- 彩蛋弹窗 -->
+    <div class="egg-modal" id="eggModal">
+        <div class="modal-content" id="eggModalContent">
+            <p class="modal-message">这都被你发现了，有一个神秘礼物要不要</p>
+            <div class="modal-buttons">
+                <button class="modal-btn" id="acceptBtn">要</button>
+                <button class="modal-btn" id="declineBtn">不要</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 礼物弹窗 -->
+    <div class="gift-modal" id="giftModal">
+        <div class="modal-content">
+            <p class="modal-message">恭喜你获得神秘礼物一个！</p>
+            <button class="modal-btn" id="closeGiftBtn">关闭</button>
+        </div>
+    </div>
+
+    <script>
+        const texts = [
+            '别着凉了', '照顾好自己', '我想你了',
+            '按时吃饭', '多喝热水', '好好爱自己', '过得怎么样',
+            '梦想成真', '想和你见面', '天天开心',
+            '平安顺遂', '早点休息', '你想我了嘛',
+            '别熬夜', '晚安安', '多穿衣服'
+        ];
+
+        const colors = [
+            "linear-gradient(45deg, #ff416c, #ff4b2b)",
+            "linear-gradient(45deg, #4facfe, #00f2fe)",
+            "linear-gradient(45deg, #a18cd1, #fbc2eb)",
+            "linear-gradient(45deg, #ff9a9e, #fad0c4)",
+            "linear-gradient(45deg, #84fab0, #8fd3f4)",
+            "linear-gradient(45deg, #ffecd2, #fcb69f)",
+            "linear-gradient(45deg, #f6d365, #fda085)",
+            "linear-gradient(45deg, #74ebd5, #9face6)"
+        ];
+
+        const isMobile = window.innerWidth <= 666;
+        const TAG_COUNT = isMobile ? 70 : 200;
+        let tagPool = [];
+        let isLoveMode = false;
+        let refreshTimer = null;
+        let isStarted = false;
+        let isTagsReady = false;
+        const toast = document.getElementById('toast');
+        const loveBtn = document.getElementById('loveBtn');
+        const canvasContainer = document.getElementById('canvasContainer');
+
+        // 彩蛋相关元素和变量
+        const fixedWindow = document.querySelector('.fixed-window');
+        const eggModal = document.getElementById('eggModal');
+        const eggModalContent = document.getElementById('eggModalContent');
+        const giftModal = document.getElementById('giftModal');
+        const acceptBtn = document.getElementById('acceptBtn');
+        const declineBtn = document.getElementById('declineBtn');
+        const closeGiftBtn = document.getElementById('closeGiftBtn');
+        let acceptCount = 0;
+        let chaseCount = 0;
+        const requiredChases = 3;
+        const requiredAccepts = 5;
+        let moveInterval = null;
+
+
+        // 获取画布当前尺寸
+        function getCanvasSize() {
+            return {
+                width: canvasContainer.clientWidth,
+                height: canvasContainer.clientHeight
+            };
+        }
+
+        // 实时更新画布尺寸
+        function updateCanvasSize() {
+            canvasContainer.style.width = `${window.innerWidth}px`;
+            canvasContainer.style.height = `${window.innerHeight}px`;
+        }
+
+        // 初始化画布尺寸
+        function initCanvas() {
+            updateCanvasSize();
+            window.addEventListener('resize', debounce(() => {
+                updateCanvasSize();
+                if (isStarted) {
+                    if (isLoveMode) {
+                        toLoveShape();
+                    } else {
+                        initTags();
+                    }
+                }
+                if (moveInterval) {
+                    moveModal();
+                }
+            }, 300));
+        }
+
+        function showToast(message = '不要心急爱情还在路上哦~') {
+            toast.textContent = message;
+            toast.classList.remove('show');
+            void toast.offsetWidth;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2000);
+        }
+
+        // 生成爱心形状的位置
+        function generateLovePositions(count) {
+            const { width: canvasWidth, height: canvasHeight } = getCanvasSize();
+            const canvasCenterX = canvasWidth / 2;
+            const canvasCenterY = isMobile ? canvasHeight / 2 - 50 : canvasHeight / 2 - 20;
+            const baseScale = isMobile ? 0.022 : 0.025;
+            const scale = Math.min(canvasWidth, canvasHeight) * baseScale;
+
+            const positions = [];
+            const angleStep = (Math.PI * 2) / count;
+
+            for (let i = 0; i < count; i++) {
+                const theta = i * angleStep;
+                const x = 16 * Math.pow(Math.sin(theta), 3);
+                const y = -(13 * Math.cos(theta) - 5 * Math.cos(2 * theta) - 2 * Math.cos(3 * theta) - Math.cos(4 * theta));
+                positions.push({ x, y });
+            }
+
+            const sumX = positions.reduce((sum, p) => sum + p.x, 0);
+            const sumY = positions.reduce((sum, p) => sum + p.y, 0);
+            const centerX = sumX / count;
+            const centerY = sumY / count;
+
+            const tagHalfWidth = isMobile ? 60 : 70;
+            const tagHalfHeight = isMobile ? 25 : 30;
+
+            return positions.map(p => {
+                const calibratedX = (p.x - centerX) * scale + canvasCenterX;
+                const calibratedY = (p.y - centerY) * scale + canvasCenterY;
+                const safeX = Math.max(tagHalfWidth, Math.min(canvasWidth - tagHalfWidth, calibratedX));
+                const safeY = Math.max(tagHalfHeight, Math.min(canvasHeight - tagHalfHeight - 60, calibratedY));
+
+                return {
+                    left: safeX + (Math.random() - 0.5) * 3,
+                    top: safeY + (Math.random() - 0.5) * 3
+                };
+            });
+        }
+
+        function toLoveShape() {
+            if (!isTagsReady) {
+                showToast();
+                return;
+            }
+
+            if (isLoveMode || !isStarted) return;
+            isLoveMode = true;
+
+            clearInterval(refreshTimer);
+            tagPool.forEach(tag => {
+                tag.classList.remove('visible');
+                tag.style.animation = 'none';
+            });
+
+            const lovePositions = generateLovePositions(TAG_COUNT);
+            tagPool.forEach((tag, index) => {
+                const pos = lovePositions[index];
+                tag.style.transition = 'all 2.2s cubic-bezier(0.34, 1.56, 0.64, 1)';
+                tag.style.left = `${pos.left}px`;
+                tag.style.top = `${pos.top}px`;
+                tag.style.opacity = '0.95';
+            });
+
+            updateButtonStates();
+        }
+
+        function resetToFloat() {
+            if (!isLoveMode) return;
+            isLoveMode = false;
+
+            initTags();
+            refreshTimer = setInterval(initTags, 12000);
+
+            updateButtonStates();
+        }
+
+        function initTags() {
+            isTagsReady = false;
+            const { width: canvasWidth, height: canvasHeight } = getCanvasSize();
+
+            if (tagPool.length > 0) {
+                tagPool.forEach(tag => tag.classList.add('fade-out'));
+                setTimeout(() => {
+                    tagPool.forEach(tag => tag.remove());
+                    tagPool = [];
+                    createNewTags(canvasWidth, canvasHeight);
+                }, 1000);
+            } else {
+                createNewTags(canvasWidth, canvasHeight);
+            }
+        }
+
+        function createNewTags(canvasWidth, canvasHeight) {
+            const fragment = document.createDocumentFragment();
+            const positions = [];
+            const tagWidth = 160;
+            const tagHeight = 60;
+            const maxLeft = canvasWidth - tagWidth;
+            const maxTop = canvasHeight - tagHeight;
+
+            for (let i = 0; i < TAG_COUNT; i++) {
+                positions.push({
+                    left: Math.random() * maxLeft,
+                    top: Math.random() * maxTop
+                });
+            }
+
+            const maxDelay = 3000;
+            const totalGenerateTime = maxDelay + 800;
+
+            setTimeout(() => {
+                isTagsReady = true;
+            }, totalGenerateTime);
+
+            positions.forEach((pos, i) => {
+                const tag = document.createElement('div');
+                tag.className = 'tag';
+                tag.textContent = texts[Math.floor(Math.random() * texts.length)];
+                tag.style.background = colors[Math.floor(Math.random() * colors.length)];
+
+                const offscreenDir = Math.floor(Math.random() * 4);
+                let startLeft, startTop;
+                switch (offscreenDir) {
+                    case 0: startLeft = -200; startTop = pos.top; break;
+                    case 1: startLeft = canvasWidth + 200; startTop = pos.top; break;
+                    case 2: startLeft = pos.left; startTop = -150; break;
+                    case 3: startLeft = pos.left; startTop = canvasHeight + 150; break;
+                }
+                tag.style.left = `${startLeft}px`;
+                tag.style.top = `${startTop}px`;
+
+                tag.addEventListener('click', () => {
+                    if (isLoveMode) return;
+                    tag.classList.add('clicked');
+                    setTimeout(() => {
+                        tag.classList.remove('clicked');
+                        updateTagPosition(tag, canvasWidth, canvasHeight);
+                    }, 300);
+                });
+
+                fragment.appendChild(tag);
+                tagPool.push(tag);
+
+                const randomDelay = Math.random() * maxDelay;
+                setTimeout(() => {
+                    tag.style.left = `${pos.left}px`;
+                    tag.style.top = `${pos.top}px`;
+                    setTimeout(() => {
+                        tag.classList.add('visible');
+                    }, 800);
+                }, randomDelay);
+            });
+
+            canvasContainer.appendChild(fragment);
+        }
+
+        function updateTagPosition(tag, canvasWidth, canvasHeight) {
+            const tagWidth = 160;
+            const tagHeight = 60;
+            const maxLeft = canvasWidth - tagWidth;
+            const maxTop = canvasHeight - tagHeight;
+            const newLeft = Math.random() * maxLeft;
+            const newTop = Math.random() * maxTop;
+
+            tag.classList.remove('visible');
+            tag.style.left = `${newLeft}px`;
+            tag.style.top = `${newTop}px`;
+            setTimeout(() => tag.classList.add('visible'), 800);
+        }
+
+        function updateButtonStates() {
+            if (isLoveMode) {
+                document.getElementById('startBtn').disabled = true;
+                loveBtn.disabled = true;
+                document.getElementById('resetBtn').disabled = false;
+                document.getElementById('resetBtn').style.display = 'block';
+                loveBtn.textContent = '爱心已拼成';
+            } else {
+                if (isStarted) {
+                    document.getElementById('startBtn').disabled = true;
+                    loveBtn.disabled = false;
+                    document.getElementById('resetBtn').style.display = 'none';
+                    loveBtn.textContent = '拼成爱心';
+                } else {
+                    document.getElementById('startBtn').disabled = false;
+                    loveBtn.disabled = true;
+                    document.getElementById('resetBtn').style.display = 'none';
+                    loveBtn.textContent = '拼成爱心';
+                }
+            }
+        }
+
+        // 彩蛋功能相关 - 重点优化手机端移动速度
+        function closeModals() {
+            eggModal.classList.remove('show');
+            giftModal.classList.remove('show');
+            stopModalMovement();
+        }
+
+        function updateEggMessage() {
+            const messages = [
+                "这都被你发现了，有一个神秘礼物要不要",
+                "确定要吗？再想想",
+                "真的要？机会只有一次哦",
+                "不再考虑一下？",
+                "最后确认一次，确定要吗？"
+            ];
+
+            const messageIndex = Math.min(acceptCount, messages.length - 1);
+            document.querySelector('.modal-message').textContent = messages[messageIndex];
+
+            if (chaseCount < requiredChases) {
+                document.querySelector('.modal-message').textContent +=
+                    ` (抓住我 ${chaseCount + 1}/${requiredChases})`;
+            }
+        }
+
+        // 随机移动弹窗 - 增加移动距离
+        function moveModal() {
+            const modal = eggModalContent;
+            const modalRect = modal.getBoundingClientRect();
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+
+            const maxLeft = windowWidth - modalRect.width;
+            const maxTop = windowHeight - modalRect.height;
+
+            // 手机端增加移动距离，让弹窗跳得更远
+            let newLeft, newTop;
+            if (isMobile) {
+                // 手机端：更大范围的随机移动
+                newLeft = Math.max(0, Math.min(maxLeft, Math.random() * maxLeft));
+                newTop = Math.max(0, Math.min(maxTop, Math.random() * maxTop));
+            } else {
+                // 桌面端保持原有逻辑
+                newLeft = Math.max(0, Math.min(maxLeft, Math.random() * maxLeft));
+                newTop = Math.max(0, Math.min(maxTop, Math.random() * maxTop));
+            }
+
+            modal.style.left = `${newLeft}px`;
+            modal.style.top = `${newTop}px`;
+        }
+
+        // 开始弹窗移动 - 区分设备设置速度
+        function startModalMovement() {
+            stopModalMovement();
+            moveModal();
+
+            // 核心优化：手机端速度大幅提升
+            let speed, minSpeed, speedStep;
+            if (isMobile) {
+                // 手机端：初始速度更快，加速更猛，最低速度更低
+                speed = 300;       // 初始移动间隔（毫秒）- 比原来快40%
+                minSpeed = 80;     // 最低间隔（毫秒）- 比原来快近一倍
+                speedStep = 20;    // 每次加速减少的毫秒数 - 比原来快一倍
+            } else {
+                // 桌面端保持原有速度
+                speed = 500;
+                minSpeed = 150;
+                speedStep = 10;
+            }
+
+            moveInterval = setInterval(() => {
+                moveModal();
+                // 逐渐加快速度
+                if (speed > minSpeed) {
+                    speed -= speedStep;
+                    clearInterval(moveInterval);
+                    moveInterval = setInterval(moveModal, speed);
+                }
+            }, speed);
+        }
+
+        function stopModalMovement() {
+            if (moveInterval) {
+                clearInterval(moveInterval);
+                moveInterval = null;
+            }
+        }
+
+        function centerModal() {
+            const modal = eggModalContent;
+            const modalRect = modal.getBoundingClientRect();
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+
+            const centerLeft = (windowWidth - modalRect.width) / 2;
+            const centerTop = (windowHeight - modalRect.height) / 2;
+
+            modal.style.left = `${centerLeft}px`;
+            modal.style.top = `${centerTop}px`;
+        }
+
+        function initEgg() {
+            centerModal();
+
+            fixedWindow.addEventListener('click', () => {
+                acceptCount = 0;
+                chaseCount = 0;
+                updateEggMessage();
+                eggModal.classList.add('show');
+
+                if (chaseCount < requiredChases) {
+                    startModalMovement();
+                }
+            });
+
+            acceptBtn.addEventListener('click', () => {
+                acceptCount++;
+                chaseCount++;
+
+                if (chaseCount >= requiredChases) {
+                    stopModalMovement();
+                    centerModal();
+                } else {
+                    moveModal();
+                }
+
+                if (acceptCount >= requiredAccepts) {
+                    eggModal.classList.remove('show');
+                    setTimeout(() => {
+                        giftModal.classList.add('show');
+                        acceptCount = 0;
+                        chaseCount = 0;
+                    }, 300);
+                } else {
+                    eggModal.classList.remove('show');
+                    setTimeout(() => {
+                        updateEggMessage();
+                        eggModal.classList.add('show');
+
+                        if (chaseCount < requiredChases) {
+                            startModalMovement();
+                        }
+                    }, 300);
+                }
+            });
+
+            declineBtn.addEventListener('click', () => {
+                acceptCount = 0;
+                chaseCount = 0;
+                closeModals();
+            });
+
+            closeGiftBtn.addEventListener('click', closeModals);
+        }
+
+        window.onload = () => {
+            initCanvas();
+            initEgg();
+            updateButtonStates();
+
+            document.getElementById('startBtn').addEventListener('click', () => {
+                if (isStarted) return;
+                isStarted = true;
+                initTags();
+                refreshTimer = setInterval(initTags, 12000);
+                updateButtonStates();
+            });
+
+            loveBtn.addEventListener('click', toLoveShape);
+            document.getElementById('resetBtn').addEventListener('click', resetToFloat);
+        };
+
+        function debounce(fn, delay) {
+            let timer = null;
+            return () => {
+                clearTimeout(timer);
+                timer = setTimeout(fn, delay);
+            };
+        }
+    </script>
+</body>
+</html>
